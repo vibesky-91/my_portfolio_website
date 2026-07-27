@@ -2,7 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- viewport-fit=cover is what makes env(safe-area-inset-bottom) resolve on notched phones,
+     so the sticky action bar can clear the home indicator. Inert on desktop. -->
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0A0A0B">
 <meta name="description" content="0 &rarr; 1 and 1 &rarr; 100M+. Seven years building consumer products in high-growth teams: strategy, monetization, platform, and the people who build it.">
 <link rel="preload" as="image" href="assets/portrait-hero.jpg">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
@@ -293,21 +296,225 @@ a.contact-pill:hover{color:var(--fg);border-color:var(--border-hi);transform:tra
   .reveal{opacity:1;transform:none;transition:none;animation:none}
 }
 
+/* ── Mobile-only components ──────────────────────
+   These four exist purely for the phone layout and are switched ON inside the
+   max-width:768px block below. display:none is their BASE state on purpose: if
+   that media query ever breaks, the failure mode is "mobile loses its drawer",
+   never "desktop grows a hamburger". */
+.menu-btn,.drawer,.actionbar,.rail-dots{display:none}
+
 /* ── Responsive ──────────────────────────────── */
 @media(max-width:1100px){
   :root{--px:44px}
   .hero-bg{width:75%}
   .hero-name{font-size:68px}
 }
+/* ══ MOBILE LAYOUT ═══════════════════════════════════════════════════════
+   Everything below is scoped to phones. Nothing in this block can reach the
+   desktop layout, and it deliberately does not touch the shared scroll-motion
+   system above — mobile inherits that component verbatim. */
 @media(max-width:768px){
-  :root{--px:24px}
-  .section{padding:64px 0}
-  .hero-name{font-size:48px}
-  .project-grid,.speaking-grid,.edu-cards,.skills-grid{grid-template-columns:1fr}
+  :root{--px:22px;--nav-h:58px;--barh:64px}
+  html{-webkit-text-size-adjust:100%}
+  /* No `body{overflow-x:hidden}` needed: each rail's negative margin is exactly
+     var(--px), so it lands flush with the viewport edge rather than past it.
+     Verified — scrollWidth === innerWidth at every section on 390px and 430px. */
+
+  /* ── Nav → hamburger + drawer ───────────────── */
   .nav-links{display:none}
-  .sec-head{font-size:28px;margin-bottom:36px}
-  .contact-head{font-size:36px}
-  .footer-btm{flex-direction:column;gap:8px;text-align:center}
+  .nav-cta{display:none}
+  .menu-btn{
+    display:flex;flex-direction:column;justify-content:center;align-items:flex-end;gap:5px;
+    width:44px;height:44px;margin-right:-11px;
+    background:none;border:none;cursor:pointer;-webkit-tap-highlight-color:transparent;
+  }
+  .menu-btn i{display:block;width:20px;height:1.5px;border-radius:2px;background:var(--fg);
+    transition:transform .35s var(--ease),opacity .2s,width .35s var(--ease)}
+  .menu-btn i:nth-child(2){width:14px}
+  body.menu-open .menu-btn i:nth-child(1){transform:translateY(6.5px) rotate(45deg)}
+  body.menu-open .menu-btn i:nth-child(2){opacity:0}
+  body.menu-open .menu-btn i:nth-child(3){width:20px;transform:translateY(-6.5px) rotate(-45deg)}
+  /* z-index 80 sits under nav's 100 by design, so the hamburger stays tappable
+     above the open drawer and doubles as the close button. */
+  .drawer{
+    display:flex;flex-direction:column;justify-content:center;
+    position:fixed;inset:0;z-index:80;
+    background:rgba(10,10,11,.97);backdrop-filter:blur(20px);
+    padding:calc(var(--nav-h) + 40px) var(--px) 40px;
+    opacity:0;visibility:hidden;
+    transition:opacity .35s var(--ease),visibility .35s;
+  }
+  body.menu-open .drawer{opacity:1;visibility:visible}
+  /* The site styles the bare `nav` TYPE (position:fixed;top:0;height:--nav-h;
+     padding;border-bottom). This inner <nav> and .actionbar below both inherit
+     that, so each has to opt back out. Neutralising here — rather than
+     rescoping the nav{} rule to #main-nav — keeps desktop provably untouched:
+     #main-nav would outrank nav.scrolled and kill the scrolled hairline. */
+  .drawer nav{position:static;display:flex;flex-direction:column;align-items:stretch;
+    height:auto;padding:0;border-bottom:none;transition:none}
+  .drawer a{
+    font-size:30px;font-weight:700;letter-spacing:-.02em;padding:14px 0;
+    border-bottom:1px solid var(--border);
+    opacity:0;transform:translateY(18px);
+    transition:opacity .45s var(--ease),transform .45s var(--ease);
+  }
+  body.menu-open .drawer a{opacity:1;transform:none}
+  body.menu-open .drawer a:nth-child(1){transition-delay:.08s}
+  body.menu-open .drawer a:nth-child(2){transition-delay:.13s}
+  body.menu-open .drawer a:nth-child(3){transition-delay:.18s}
+  body.menu-open .drawer a:nth-child(4){transition-delay:.23s}
+  body.menu-open .drawer a:nth-child(5){transition-delay:.28s}
+  body.menu-open .drawer a:nth-child(6){transition-delay:.33s}
+
+  /* ── Hero — in-flow photo band, content pulled up over its lower edge ──
+     The desktop hero is a left/right split shielded by #hero::before. On a
+     phone that shield is what makes the text unreadable, so the photo becomes
+     a normal block in the column and the negative margin-bottom drags the
+     content back up over it. */
+  #hero{flex-direction:column;align-items:stretch;justify-content:flex-start;
+    min-height:100svh;padding:0 0 34px}
+  #hero::before{background:none}
+  .hero-bg{position:relative;flex:0 0 auto;width:100%;height:min(46svh,380px);
+    margin-bottom:-78px;overflow:hidden}
+  /* 128% gives the shared parallax its headroom: the band is 380px tall while
+     the scroll translation still reaches ~101px, so the image must overhang by
+     (380+101)/380 ≈ 127%. overflow:hidden keeps that overhang inside the fade
+     instead of spilling past it. The parallax JS itself is untouched. */
+  .hero-bg img{width:100%;height:128%;object-position:50% 16%;
+    filter:grayscale(1) contrast(1.04) brightness(.86)}
+  .hero-bg::after{top:auto;bottom:0;height:62%;background:linear-gradient(to bottom,
+    transparent 0%,rgba(10,10,11,.55) 34%,rgba(10,10,11,.88) 62%,#0A0A0B 84%,#0A0A0B 100%)}
+  .hero-content{position:relative;z-index:2;max-width:none;padding:0 var(--px)}
+  /* Frosted, because the chip now lands on the photo. */
+  .hero-kicker{font-size:10.5px;letter-spacing:.18em;color:var(--fg);
+    padding:8px 15px;margin-bottom:14px;
+    background:rgba(10,10,11,.55);backdrop-filter:blur(8px)}
+  /* min-content wraps "Akash Singh" onto two lines without a <br>, which would
+     have to be display:none'd on desktop — and that collapses the words into
+     "AkashSingh", since the space lives inside the break. */
+  .hero-name{font-size:clamp(46px,13.5vw,62px);line-height:.98;letter-spacing:-.03em;
+    width:min-content;margin-bottom:16px}
+  .hero-tagline{font-size:15px;line-height:1.7;max-width:none;margin-bottom:26px}
+  /* stretch, not the desktop's center — once the axis flips to column,
+     align-items:center is what collapses the buttons to content width. */
+  .hero-ctas{flex-direction:column;align-items:stretch;gap:10px;margin-bottom:0}
+  .btn-primary,.btn-ghost{display:flex;align-items:center;justify-content:center;
+    min-height:50px;padding:0;font-size:14.5px}
+  .btn-primary:active,.btn-ghost:active{transform:scale(.98)}
+  .hero-about{max-width:none;margin-top:22px;padding:16px 18px;
+    background:rgba(19,19,22,.5);backdrop-filter:blur(8px)}
+  .hero-about p{font-size:13px;line-height:1.8}
+
+  /* ── Section anatomy ────────────────────────── */
+  .section{padding:60px 0}
+  .sec-label span{font-size:10px}
+  .sec-head{font-size:30px;line-height:1.12;letter-spacing:-.025em;margin-bottom:32px}
+
+  /* ── Experience ─────────────────────────────── */
+  .co-block{padding:26px 0}
+  .co-header{gap:13px;margin-bottom:14px}
+  .co-logo{width:88px;height:38px;border-radius:9px;padding:5px 9px}
+  .co-name{font-size:16px}
+  .co-period{font-size:11px;line-height:1.5}
+  .co-desc{font-size:14px}
+  .co-list{margin-top:14px;gap:9px}
+  .co-list li{font-size:13.5px;line-height:1.6;padding-left:17px}
+  .co-list li::before{left:0;top:8px}
+
+  /* ── Projects + Speaking → horizontal snap rails ──
+     The negative margin cancels .container's gutter so the track reaches the
+     screen edge; the rail's own padding restores the first card's inset. That
+     pairing is what makes the next card peek instead of being clipped. */
+  .project-grid,.speaking-grid{
+    display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;
+    -webkit-overflow-scrolling:touch;scrollbar-width:none;
+    margin:0 calc(var(--px) * -1);padding:0 var(--px) 4px;
+  }
+  .project-grid::-webkit-scrollbar,.speaking-grid::-webkit-scrollbar{display:none}
+  .project-grid>*,.speaking-grid>*{scroll-snap-align:start;flex:0 0 84%}
+  .rail-dots{display:flex;gap:7px;justify-content:center;margin-top:20px}
+  .rail-dots i{width:6px;height:6px;border-radius:50%;background:var(--border-hi);
+    transition:background .3s,width .3s var(--ease)}
+  .rail-dots i.on{width:20px;border-radius:3px;background:var(--grad)}
+
+  .project-card{padding:20px}
+  .project-img{height:auto;aspect-ratio:16/10;border-radius:11px;margin-bottom:20px}
+  .project-type{font-size:10px;letter-spacing:.16em;margin-bottom:14px}
+  .project-bar{width:30px;margin-bottom:16px}
+  .project-name{font-size:21px;margin-bottom:10px}
+  .project-desc{font-size:13.5px;line-height:1.75}
+
+  .speaking-card{background:var(--card);padding:20px;gap:11px}
+  .speaking-card:active{transform:scale(.99);border-color:var(--border-hi)}
+  .speaking-img{height:150px;border-radius:11px;margin-bottom:0}
+  .speaking-year{font-size:10px}
+  .speaking-venue{font-size:12.5px}
+  .speaking-topic{font-size:16.5px;line-height:1.4}
+
+  /* ── Skills ─────────────────────────────────── */
+  .skills-grid{grid-template-columns:1fr;gap:0}
+  .skill-grp{padding:22px 0;border-bottom:1px solid var(--border)}
+  .skill-grp:first-child{padding-top:0}
+  .skill-grp:last-child{border-bottom:none;padding-bottom:0}
+  .skill-grp-label{font-size:10px;margin-bottom:14px}
+  .skill-tags{gap:7px}
+  .skill-tag{font-size:12.5px;padding:8px 12px}
+
+  /* ── Education ──────────────────────────────── */
+  .edu-cards{display:block;margin-bottom:0}
+  .edu-card{padding:22px;margin-bottom:12px}
+  .edu-head{gap:12px;margin-bottom:16px}
+  .edu-logo{height:38px;min-width:68px;padding:5px 12px;border-radius:9px}
+  .edu-logo img{max-width:76px}
+  .edu-period{font-size:11.5px;white-space:nowrap}
+  .edu-inst{font-size:12.5px;line-height:1.5;margin-bottom:6px}
+  .edu-degree{font-size:18px}
+  .cert-list{margin-top:22px}
+  /* Stacked so "See credential" gets its own line instead of being crushed
+     against the certificate name. */
+  .cert-row{flex-direction:column;align-items:flex-start;gap:9px;padding:18px 0}
+  .cert-name{font-size:14.5px;line-height:1.5;margin-bottom:0}
+  .cert-meta{font-size:11.5px;margin-top:3px}
+  /* Padding + equal negative margin lifts the hit area from 20px to 44px
+     without moving a single pixel of the layout. */
+  .cert-link{font-size:12.5px;align-self:flex-start;padding:12px 0;margin:-12px 0}
+
+  /* ── Contact ────────────────────────────────── */
+  #contact{padding:64px 0 calc(var(--barh) + 40px + env(safe-area-inset-bottom))}
+  .contact-head{font-size:34px;letter-spacing:-.03em;margin:14px 0}
+  .contact-sub{font-size:14.5px;line-height:1.7;margin-bottom:30px}
+  .contact-pills{flex-direction:column;gap:10px;margin-bottom:36px}
+  .contact-pill{justify-content:center;gap:9px;min-height:50px;padding:12px 20px;font-size:14px}
+  /* Anchors only — the masked phone pill is a <span> and must offer no
+     press affordance, same reasoning as the desktop hover rule. */
+  a.contact-pill:active{transform:scale(.98)}
+  .footer-btm{flex-direction:column;gap:0;text-align:center;
+    padding-top:22px;font-size:11.5px;line-height:1.9}
+
+  /* ── Sticky action bar ──────────────────────── */
+  .actionbar{
+    display:grid;grid-template-columns:repeat(3,1fr);
+    /* top:auto and padding:0 undo the bare-nav type rule — see .drawer nav above.
+       Without top:auto the inherited top:0 beats bottom:0 and the bar pins to
+       the top of the screen. */
+    position:fixed;left:0;right:0;bottom:0;top:auto;z-index:85;
+    /* stretch, not the inherited align-items:center — centred grid items are
+       content-height (39px), which is under the 44px tap-target floor. */
+    align-items:stretch;
+    height:calc(var(--barh) + env(safe-area-inset-bottom));
+    padding:0 0 env(safe-area-inset-bottom);border-bottom:none;
+    background:rgba(10,10,11,.92);backdrop-filter:blur(16px);
+    border-top:1px solid var(--border);
+    transform:translateY(110%);transition:transform .4s var(--ease);
+  }
+  .actionbar.up{transform:none}
+  .actionbar a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;
+    font-size:10px;font-weight:500;letter-spacing:.06em;color:var(--muted);
+    -webkit-tap-highlight-color:transparent;transition:color .2s}
+  .actionbar a:active{color:var(--fg)}
+  .actionbar a svg{width:18px;height:18px}
+  .actionbar a.primary{color:var(--fg)}
+  .actionbar a.primary svg{stroke:url(#abGrad)}
 }
 
 /* ── Name sheen + scroll progress ───────────── */
@@ -330,7 +537,23 @@ a.contact-pill:hover{color:var(--fg);border-color:var(--border-hi);transform:tra
     <a href="#education">Education</a>
   </div>
   <a href="#contact" class="nav-cta">Get in touch</a>
+  <!-- Mobile only. display:none above 768px. -->
+  <button class="menu-btn" id="menu-btn" aria-label="Menu" aria-expanded="false" aria-controls="drawer">
+    <i></i><i></i><i></i>
+  </button>
 </nav>
+
+<!-- Mobile nav drawer. Same six destinations as .nav-links + .nav-cta. -->
+<div class="drawer" id="drawer">
+  <nav aria-label="Sections">
+    <a href="#experience">Experience</a>
+    <a href="#projects">Projects</a>
+    <a href="#speaking">Speaking</a>
+    <a href="#skills">Skills</a>
+    <a href="#education">Education</a>
+    <a href="#contact" class="gtext">Get in touch</a>
+  </nav>
+</div>
 <div id="progress" aria-hidden="true"></div>
 
 <!-- ── Hero ─────────────────────────────────────── -->
@@ -409,7 +632,7 @@ a.contact-pill:hover{color:var(--fg);border-color:var(--border-hi);transform:tra
   <div class="container">
     <div class="sec-label"><span class="gdot"></span><span>Projects</span></div>
     <h2 class="sec-head"><span>Latest Learning Soup</span></h2>
-    <div class="project-grid">
+    <div class="project-grid" data-rail>
 
       <div class="project-card reveal">
         <div class="project-img"><img src="assets/proj-ai-workflow.jpg" alt="AI Workflow Stack - Claude + n8n" loading="lazy" /></div>
@@ -428,6 +651,8 @@ a.contact-pill:hover{color:var(--fg);border-color:var(--border-hi);transform:tra
       </div>
 
     </div>
+    <!-- Rail pagination — display:none above 768px, populated by JS. -->
+    <div class="rail-dots" data-dots aria-hidden="true"></div>
   </div>
 </section>
 
@@ -436,7 +661,7 @@ a.contact-pill:hover{color:var(--fg);border-color:var(--border-hi);transform:tra
   <div class="container">
     <div class="sec-label"><span class="gdot"></span><span>Speaking</span></div>
     <h2 class="sec-head"><span>Thought leadership</span></h2>
-    <div class="speaking-grid">
+    <div class="speaking-grid" data-rail>
 
       <a class="speaking-card reveal" href="https://www.youtube.com/watch?v=f4CH7rVp7LA" target="_blank" rel="noopener">
         <div class="speaking-img"><img src="assets/speak-2023.jpg" alt="Akash Singh speaking at the Financial Express Digifraud Summit 2023" loading="lazy" /></div>
@@ -453,6 +678,7 @@ a.contact-pill:hover{color:var(--fg);border-color:var(--border-hi);transform:tra
       </a>
 
     </div>
+    <div class="rail-dots" data-dots aria-hidden="true"></div>
   </div>
 </section>
 
@@ -463,7 +689,7 @@ a.contact-pill:hover{color:var(--fg);border-color:var(--border-hi);transform:tra
     <h2 class="sec-head"><span>What I work with</span></h2>
     <div class="skills-grid">
 
-      <div class="reveal">
+      <div class="skill-grp reveal">
         <div class="skill-grp-label"><span class="gdot"></span>Product</div>
         <div class="skill-tags">
           <span class="skill-tag hi">Payments &amp; Monetization</span>
@@ -478,7 +704,7 @@ a.contact-pill:hover{color:var(--fg);border-color:var(--border-hi);transform:tra
         </div>
       </div>
 
-      <div class="reveal reveal-d1">
+      <div class="skill-grp reveal reveal-d1">
         <div class="skill-grp-label"><span class="gdot"></span>Technical</div>
         <div class="skill-tags">
           <span class="skill-tag hi">SQL</span>
@@ -493,7 +719,7 @@ a.contact-pill:hover{color:var(--fg);border-color:var(--border-hi);transform:tra
         </div>
       </div>
 
-      <div class="reveal reveal-d2">
+      <div class="skill-grp reveal reveal-d2">
         <div class="skill-grp-label"><span class="gdot"></span>AI &amp; Tools</div>
         <div class="skill-tags">
           <span class="skill-tag hi">Claude Code</span>
@@ -603,6 +829,29 @@ a.contact-pill:hover{color:var(--fg);border-color:var(--border-hi);transform:tra
   </div>
 </footer>
 
+<!-- ── Sticky mobile action bar ─────────────────────
+     display:none above 768px. Slot 3 is GitHub, not a phone call: the number is
+     deliberately masked on this site, so a tel: link is impossible here. -->
+<svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
+  <linearGradient id="abGrad" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#F87B2C"/><stop offset=".45" stop-color="#D95570"/><stop offset="1" stop-color="#7B52C0"/>
+  </linearGradient>
+</defs></svg>
+<nav class="actionbar" id="actionbar" aria-label="Quick contact">
+  <a href="mailto:singhaakash@outlook.com" class="primary">
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+    Email
+  </a>
+  <a href="https://www.linkedin.com/in/akash-singh01" target="_blank" rel="noopener">
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"/><rect x="2" y="9" width="4" height="12"/><circle cx="4" cy="4" r="2"/></svg>
+    LinkedIn
+  </a>
+  <a href="https://github.com/vibesky-91" target="_blank" rel="noopener">
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg>
+    GitHub
+  </a>
+</nav>
+
 <script>
   // Nav scroll effect
   const nav = document.getElementById('main-nav');
@@ -691,6 +940,13 @@ a.contact-pill:hover{color:var(--fg);border-color:var(--border-hi);transform:tra
     };
     window.addEventListener('wheel', e => {
       if (e.ctrlKey) return;
+      // A horizontal gesture over a snap rail belongs to the rail, not the page.
+      // This listener is on window with {passive:false} and preventDefault()s
+      // every wheel event, so without this bail-out it swallows trackpad swipes
+      // and shift+wheel and the rails can never scroll sideways.
+      const rail = e.target.closest && e.target.closest('[data-rail]');
+      if (rail && rail.scrollWidth > rail.clientWidth &&
+          (Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.shiftKey)) return;
       e.preventDefault();
       if (rafId === null) { target = current = window.scrollY; }
       const delta = e.deltaY * (e.deltaMode === 1 ? 16 : 1);
@@ -699,6 +955,51 @@ a.contact-pill:hover{color:var(--fg);border-color:var(--border-hi);transform:tra
       if (rafId === null) rafId = requestAnimationFrame(glide);
     }, { passive: false });
   }
+
+  /* ══ MOBILE-ONLY COMPONENTS ═════════════════════════════════════════════
+     Three self-contained blocks. None of them modify a listener above, and
+     every element they touch is display:none on desktop, so they are inert
+     there. The shared scroll-motion system is untouched. */
+
+  // 1. Nav drawer
+  const menuBtn = document.getElementById('menu-btn');
+  const drawer = document.getElementById('drawer');
+  const setMenu = (open) => {
+    document.body.classList.toggle('menu-open', open);
+    menuBtn.setAttribute('aria-expanded', String(open));
+    // Cleared to '' rather than 'auto' so the stylesheet's own overflow wins back.
+    document.body.style.overflow = open ? 'hidden' : '';
+  };
+  menuBtn.addEventListener('click', () => setMenu(!document.body.classList.contains('menu-open')));
+  drawer.querySelectorAll('a').forEach(a => a.addEventListener('click', () => setMenu(false)));
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && document.body.classList.contains('menu-open')) setMenu(false);
+  });
+
+  // 2. Rail pagination dots. Built at every width and hidden by CSS on desktop,
+  //    so there is no resize re-binding — and no branch that could behave
+  //    differently above 768px.
+  document.querySelectorAll('[data-rail]').forEach(rail => {
+    const dots = rail.parentElement.querySelector('[data-dots]');
+    if (!dots) return;
+    const cards = [...rail.children];
+    cards.forEach((_, i) => {
+      const d = document.createElement('i');
+      if (!i) d.className = 'on';
+      dots.appendChild(d);
+    });
+    rail.addEventListener('scroll', () => {
+      const i = Math.min(Math.round(rail.scrollLeft / (rail.scrollWidth / cards.length)), cards.length - 1);
+      [...dots.children].forEach((d, n) => d.classList.toggle('on', n === i));
+    }, { passive: true });
+  });
+
+  // 3. Sticky action bar — rises once the hero is mostly behind you.
+  const actionbar = document.getElementById('actionbar');
+  const heroEl = document.getElementById('hero');
+  window.addEventListener('scroll', () => {
+    actionbar.classList.toggle('up', window.scrollY > heroEl.offsetHeight * 0.7);
+  }, { passive: true });
 </script>
 </body>
 </html>
