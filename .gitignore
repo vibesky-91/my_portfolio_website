@@ -1,0 +1,19 @@
+# ── Never publish: personal source material ─────────────────────────
+# Design handoff bundle: full CV (.docx), personal photos, chat
+# transcripts, drafts. 33MB of PII that predates the public site.
+design_bundle/
+
+# Internal working notes (changelog, decisions, private contact info).
+# Useful locally for Claude sessions; not part of the published site.
+CLAUDE.md
+
+# Copy-editing worksheet — production source of truth is index.html.
+site-copy.json
+
+# Claude Code tooling config
+.claude/
+
+# ── Local noise ─────────────────────────────────────────────────────
+.DS_Store
+.playwright-mcp/
+*.png.tmp
